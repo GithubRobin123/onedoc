@@ -1,0 +1,162 @@
+# CI gates — software/MASTER-PLAN.md §16.5.
+#
+# All gates must pass. "No PR merges with a failing CI gate. No exceptions,
+# no overrides." (§16.4)
+#
+# Gates 4-7 (corpus, golden-diff, round-trip, device perf) are wired as
+# non-blocking placeholders until the corpus and render-diff tool exist in
+# Phase 1. They are declared here from day one so that turning them on is a
+# one-line change rather than a new project.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  RUST_BACKTRACE: 1
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # ---------------------------------------------------------------- gate 1
+  lint:
+    name: "Gate 1 — fmt + clippy"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: rustfmt
+        run: cargo fmt --all -- --check
+      - name: clippy (warnings are errors)
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+  # ---------------------------------------------------------------- gate 2
+  test:
+    name: "Gate 2 — unit tests"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --workspace --all-features
+
+  # ---------------------------------------------------------------- gate 3
+  # "build matrix: Windows, macOS, iOS, Android — all 4, every PR"
+  build:
+    name: "Gate 3 — build ${{ matrix.name }}"
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: windows-x64
+            os: windows-latest
+            target: x86_64-pc-windows-msvc
+          - name: macos-arm64
+            os: macos-latest
+            target: aarch64-apple-darwin
+          - name: ios-arm64
+            os: macos-latest
+            target: aarch64-apple-ios
+          - name: android-arm64
+            os: ubuntu-latest
+            target: aarch64-linux-android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
+      - name: Install cargo-ndk (Android only)
+        if: matrix.target == 'aarch64-linux-android'
+        run: cargo install cargo-ndk --locked
+      - name: Build core
+        run: cargo build --workspace --release --target ${{ matrix.target }}
+
+  # ------------------------------------------------------------- gate 4-6
+  corpus:
+    name: "Gates 4-6 — corpus, golden-diff, round-trip"
+    runs-on: ubuntu-latest
+    continue-on-error: true # PLACEHOLDER until the corpus lands (Phase 1)
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: "Gate 4 — corpus: no crash, hang or OOM on any file"
+        run: |
+          if [ -z "$(find corpus -type f ! -name '.gitkeep' ! -name 'README.md' ! -name 'MANIFEST.toml' -print -quit)" ]; then
+            echo "::warning::Corpus is empty. Gate 4 is a no-op until Phase 0 collects 200 documents."
+            exit 0
+          fi
+          cargo run --release -p corpus-runner -- --all --assert-no-crash
+      - name: "Gate 5 — golden-image render diff"
+        run: echo "::warning::Not yet implemented. Lands with tools/render-diff in Phase 1 (§17)."
+      - name: "Gate 6 — round-trip: zero unexplained diffs"
+        run: echo "::warning::Not yet implemented. Requires a write path (Phase 3, §15.3)."
+
+  # ---------------------------------------------------------------- gate 7
+  perf:
+    name: "Gate 7 — performance budgets"
+    runs-on: ubuntu-latest
+    continue-on-error: true # PLACEHOLDER until the device farm exists
+    steps:
+      - uses: actions/checkout@v4
+      - run: echo "::warning::Requires the physical device farm (§15.1, Appendix C.2). Budgets are defined; enforcement lands in Phase 1."
+
+  # --------------------------------------------------------------- gate 8-9
+  # THIS GATE IS LOAD-BEARING. Late-discovered licence contamination is a
+  # rewrite-scale risk (§20 R5, Appendix B).
+  supply-chain:
+    name: "Gates 8-9 — licence + advisories"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-deny
+      - name: "Gate 8 — licence policy (fails on GPL/AGPL/LGPL)"
+        run: cargo deny --all-features check licenses bans sources
+      - name: "Gate 9 — security advisories"
+        run: cargo deny --all-features check advisories
+
+  # --------------------------------------------------------------- gate 10
+  fuzz:
+    name: "Gate 10 — nightly fuzzing"
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    continue-on-error: true # PLACEHOLDER until fuzz targets land
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@nightly
+      - run: echo "::warning::cargo-fuzz targets land with the first real parser (§14.3)."
+
+  # --------------------------------------------------------------- flutter
+  flutter:
+    name: "Flutter — analyze + test"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - working-directory: apps/client
+        run: flutter pub get
+      - working-directory: apps/client
+        run: flutter analyze
+      - working-directory: apps/client
+        run: flutter test

@@ -1,0 +1,17 @@
+[package]
+name         = "doc-text"
+description  = "Streaming text, CSV, Markdown and JSON with encoding detection."
+version.workspace      = true
+edition.workspace      = true
+rust-version.workspace = true
+license.workspace      = true
+publish.workspace      = true
+
+[dependencies]
+doc-model = { workspace = true }
+thiserror   = { workspace = true }
+encoding_rs = { workspace = true }
+chardetng   = { workspace = true }
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }

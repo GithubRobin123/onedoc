@@ -1,0 +1,15 @@
+[package]
+name         = "doc-scan"
+description  = "Document capture pipeline: edge detect, warp, enhance via OpenCV."
+version.workspace      = true
+edition.workspace      = true
+rust-version.workspace = true
+license.workspace      = true
+publish.workspace      = true
+
+[dependencies]
+doc-model = { workspace = true }
+thiserror   = { workspace = true }
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }

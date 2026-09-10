@@ -1,0 +1,16 @@
+[package]
+name         = "doc-io"
+description  = "Memory-mapped IO, format sniffing, and hostile-input resource limits."
+version.workspace      = true
+edition.workspace      = true
+rust-version.workspace = true
+license.workspace      = true
+publish.workspace      = true
+
+[dependencies]
+doc-model = { workspace = true }
+thiserror   = { workspace = true }
+memmap2     = { workspace = true }
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }

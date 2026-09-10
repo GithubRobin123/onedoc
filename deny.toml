@@ -1,0 +1,64 @@
+# Licence and supply-chain policy — software/MASTER-PLAN.md Appendix B.
+#
+# This file is CI gates 8 and 9 (§16.5). It is deliberately strict: this is
+# where projects in our category get killed late and expensively (§20 R5).
+#
+# Run locally before adding any dependency:
+#   cargo deny check
+
+[graph]
+all-features = true
+
+[licenses]
+version = 2
+# PERMITTED. Permissive only — attribution is the whole obligation.
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Zlib",
+    "Unicode-3.0",
+    "Unicode-DFS-2016",
+    "CC0-1.0",
+    "Unlicense",
+    "MPL-2.0", # file-level copyleft; static linking into a proprietary work is OK
+]
+confidence-threshold = 0.9
+
+# NOT listed, therefore denied — the important half of this file:
+#   GPL-2.0 / GPL-3.0  -> incompatible with proprietary app-store distribution
+#   AGPL-3.0           -> same, plus network-use clause (MuPDF, OnlyOffice live here)
+#   LGPL-2.1 / LGPL-3.0 -> the iOS static-linking problem. Requires legal
+#                          sign-off and an explicit exception below, never a
+#                          silent addition.
+
+[[licenses.exceptions]]
+# Example of the ONLY way copyleft enters this tree: named crate, named
+# licence, with a recorded decision. Keep this list empty if at all possible.
+# name = "some-crate"
+# allow = ["LGPL-3.0"]
+name = "__placeholder_never_matches__"
+allow = []
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+# Crates we never want, with the reason recorded.
+deny = [
+    # Pulls in an unmaintained C library and a GPL-adjacent licence question.
+    { name = "openssl-sys", reason = "use rustls or the platform TLS stack instead" },
+]
+skip-tree = []
+
+[advisories]
+version = 2
+yanked = "deny"
+ignore = []
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]

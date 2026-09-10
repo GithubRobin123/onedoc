@@ -1,0 +1,19 @@
+[package]
+name         = "doc-model"
+description  = "Unified Document IR: the single currency every format adapter emits."
+version.workspace      = true
+edition.workspace      = true
+rust-version.workspace = true
+license.workspace      = true
+publish.workspace      = true
+
+[dependencies]
+thiserror = { workspace = true }
+
+[lints.rust]
+unsafe_code = "forbid"   # the IR has no business containing unsafe
+
+[lints.clippy]
+all      = { level = "deny", priority = -1 }
+unwrap_used = "deny"
+expect_used = "deny"

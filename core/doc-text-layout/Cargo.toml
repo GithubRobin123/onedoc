@@ -1,0 +1,15 @@
+[package]
+name         = "doc-text-layout"
+description  = "Text shaping, line breaking and bidi via rustybuzz + ICU4X."
+version.workspace      = true
+edition.workspace      = true
+rust-version.workspace = true
+license.workspace      = true
+publish.workspace      = true
+
+[dependencies]
+doc-model = { workspace = true }
+thiserror   = { workspace = true }
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }

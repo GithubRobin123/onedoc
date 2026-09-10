@@ -1,0 +1,68 @@
+# OneDoc — Rust document core.
+# See software/MASTER-PLAN.md §6 (stack), §8 (IR), §11 (repo layout).
+#
+# This workspace is the "65%" of the project: parsing, layout, rendering.
+# It must never depend on Flutter, Dart, or any UI concern (§16.1 rule 1).
+
+[workspace]
+resolver = "2"
+members = ["core/*"]
+
+[workspace.package]
+version      = "0.1.0"
+edition      = "2021"
+rust-version = "1.85"
+license      = "Proprietary"
+authors      = ["OneDoc"]
+publish      = false
+
+[workspace.dependencies]
+# --- internal ---
+doc-model       = { path = "core/doc-model" }
+doc-io          = { path = "core/doc-io" }
+doc-text-layout = { path = "core/doc-text-layout" }
+doc-render      = { path = "core/doc-render" }
+doc-pdf         = { path = "core/doc-pdf" }
+doc-sheet       = { path = "core/doc-sheet" }
+doc-word        = { path = "core/doc-word" }
+doc-slide       = { path = "core/doc-slide" }
+doc-text        = { path = "core/doc-text" }
+doc-image       = { path = "core/doc-image" }
+doc-scan        = { path = "core/doc-scan" }
+doc-ocr         = { path = "core/doc-ocr" }
+doc-convert     = { path = "core/doc-convert" }
+
+# --- external: kept deliberately small. Every addition needs a licence check
+# --- (§16.5 gate 8 / Appendix B). Permissive licences only.
+thiserror   = "2"
+tracing     = "0.1"
+memmap2     = "0.9"
+encoding_rs = "0.8"
+chardetng   = "0.1"
+blake3      = "1"
+
+[profile.dev]
+opt-level = 1          # debug builds of a document engine are unusably slow at 0
+debug     = true
+
+[profile.dev.package."*"]
+opt-level = 2          # always optimise dependencies, even in dev
+
+[profile.release]
+opt-level     = 3
+lto           = "thin"
+codegen-units = 1
+strip         = true
+# NOTE: panic must stay "unwind". The FFI layer relies on catch_unwind to turn a
+# core panic into a typed error instead of killing the host app (§16.3).
+panic         = "unwind"
+
+[profile.bench]
+inherits = "release"
+
+# Profile used for on-device performance gates (§15.1) — release plus symbols
+# so profiler output is readable.
+[profile.profiling]
+inherits = "release"
+debug    = true
+strip    = false

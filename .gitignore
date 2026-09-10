@@ -1,0 +1,51 @@
+# Rust
+/target/
+**/*.rs.bk
+
+# Flutter / Dart
+.dart_tool/
+.packages
+build/
+*.iml
+.flutter-plugins
+.flutter-plugins-dependencies
+apps/client/windows/flutter/ephemeral/
+apps/client/android/.gradle/
+apps/client/android/local.properties
+apps/client/ios/Pods/
+apps/client/macos/Pods/
+
+# Node (services/)
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+
+# Native build artifacts
+*.o
+*.a
+*.so
+*.dylib
+*.dll
+*.pdb
+*.exe
+!tools/**/*.exe
+
+# Corpus: files are large and some are confidential. Track manifests, not blobs.
+corpus/reference/**
+corpus/perf/**
+corpus/fuzz/**
+!corpus/**/MANIFEST.toml
+!corpus/**/.gitkeep
+!corpus/**/README.md
+
+# Golden render baselines are large PNGs — stored via LFS once set up.
+tools/render-diff/baselines/**/*.png
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json

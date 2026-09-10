@@ -1,0 +1,21 @@
+[package]
+name         = "ffi"
+description  = "The single public C ABI surface. Nothing else exposes symbols."
+version.workspace      = true
+edition.workspace      = true
+rust-version.workspace = true
+license.workspace      = true
+publish.workspace      = true
+
+[lib]
+name = "onedoc_core"
+# staticlib -> iOS / macOS ; cdylib -> Windows / Android ; rlib -> our own tests
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[dependencies]
+doc-model = { workspace = true }
+doc-io    = { workspace = true }
+thiserror = { workspace = true }
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }

@@ -1,0 +1,15 @@
+[package]
+name         = "doc-slide"
+description  = "PPTX: fixed-canvas renderer, masters and layout inheritance."
+version.workspace      = true
+edition.workspace      = true
+rust-version.workspace = true
+license.workspace      = true
+publish.workspace      = true
+
+[dependencies]
+doc-model = { workspace = true }
+thiserror   = { workspace = true }
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
