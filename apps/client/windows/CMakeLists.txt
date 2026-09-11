@@ -106,3 +106,30 @@ install(DIRECTORY "${PROJECT_BUILD_DIR}/${FLUTTER_ASSET_DIR_NAME}"
 install(FILES "${AOT_LIBRARY}" DESTINATION "${INSTALL_BUNDLE_DATA_DIR}"
   CONFIGURATIONS Profile;Release
   COMPONENT Runtime)
+
+# ============================================================================
+# OneDoc Rust document core
+# ----------------------------------------------------------------------------
+# Builds core/ffi and bundles onedoc_core.dll beside the executable, so that
+# DynamicLibrary.open('onedoc_core.dll') in lib/bridge/core_native.dart
+# resolves at runtime. See MASTER-PLAN.md section 7.
+#
+# The core is ALWAYS built in release, regardless of the Flutter build config.
+# A debug build of a document engine is unusably slow (which is also why the
+# workspace sets opt-level=1 for dev and 2 for dependencies), and the section
+# 15.1 performance budgets are only meaningful against optimised code.
+# ============================================================================
+
+set(ONEDOC_REPO_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../../..")
+set(ONEDOC_CORE_DLL "${ONEDOC_REPO_ROOT}/target/release/onedoc_core.dll")
+
+add_custom_target(onedoc_core ALL
+  COMMAND cargo build --release -p ffi
+  WORKING_DIRECTORY "${ONEDOC_REPO_ROOT}"
+  COMMENT "Building the OneDoc Rust core (release)"
+  VERBATIM)
+
+add_dependencies(${BINARY_NAME} onedoc_core)
+
+install(FILES "${ONEDOC_CORE_DLL}" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
+  COMPONENT Runtime)
