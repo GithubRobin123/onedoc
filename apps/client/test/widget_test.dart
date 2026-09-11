@@ -7,7 +7,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:onedoc_client/main.dart';
-import 'package:onedoc_client/bridge/core_ffi.dart';
+import 'package:onedoc_client/bridge/core_types.dart';
 
 void main() {
   testWidgets('shell renders without the native core', (tester) async {
@@ -46,6 +46,6 @@ void main() {
   });
 
   test('sniff window matches the Rust constant', () {
-    expect(OneDocCore.sniffWindowBytes, 4096);
+    expect(kSniffWindowBytes, 4096);
   });
 }

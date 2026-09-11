@@ -1,0 +1,19 @@
+[package]
+name         = "onedoc-cli"
+description  = "Developer CLI for exercising the document core against real files."
+version.workspace      = true
+edition.workspace      = true
+rust-version.workspace = true
+license.workspace      = true
+publish.workspace      = true
+
+[[bin]]
+name = "onedoc"
+path = "src/main.rs"
+
+[dependencies]
+doc-model = { workspace = true }
+doc-io    = { workspace = true }
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }

@@ -13,4 +13,4 @@ pub mod limits;
 pub mod sniff;
 
 pub use limits::{Limits, LimitsError};
-pub use sniff::{sniff, sniff_with_hint, Confidence, FileFormat, SniffResult};
+pub use sniff::{sniff, sniff_with_hint, Confidence, FileFormat, SniffResult, SNIFF_WINDOW};
