@@ -145,6 +145,38 @@ Two things will bite you; both are recorded here so nobody re-debugs them.
 
 ---
 
+## Known network blocker on this machine (zykrr LAN)
+
+`storage.googleapis.com` is **blocked by a firewall on this network**. It fails
+in ~50 ms with an SSL connect error over both IPv4 and IPv6, while
+`www.google.com`, github.com, aka.ms and pub.dev all work. DNS and TCP:443
+succeed, so it is an SNI-level block, not DNS or routing.
+
+Flutter downloads its engine artifacts from that host, so `flutter build`,
+`flutter precache` and `flutter build web` all fail with:
+
+```
+HandshakeException: Handshake error in client
+  (OS Error: WRONG_VERSION_NUMBER(.../tls_record.cc:127))
+```
+
+**Workaround** — use Flutter's official mirror for artifacts only:
+
+```powershell
+$env:FLUTTER_STORAGE_BASE_URL = 'https://storage.flutter-io.cn'
+```
+
+Do **not** also set `PUB_HOSTED_URL` — `pub.flutter-io.cn` has its own TLS
+error here, and the default pub.dev works fine.
+
+> **Supply-chain note.** `storage.flutter-io.cn` is Google's official Flutter
+> mirror, documented on flutter.dev, and artifact URLs are pinned by engine
+> hash. It is still a third-party fetch path. **The real fix is to ask IT to
+> allow `storage.googleapis.com`**, which CI will need regardless — the
+> GitHub-hosted runners in `.github/workflows/ci.yml` fetch from it directly.
+
+---
+
 ## Non-negotiables
 
 From §16.1. Every pull request is checked against these.
