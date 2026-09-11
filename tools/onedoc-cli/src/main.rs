@@ -187,8 +187,8 @@ fn scan_dir(dir: &Path) -> i32 {
     }
 
     println!(
-        "{:<42} {:>10}  {:<14} {:<9} {}",
-        "FILE", "SIZE", "FORMAT", "CONF", "V1"
+        "{:<42} {:>10}  {:<14} {:<9} V1",
+        "FILE", "SIZE", "FORMAT", "CONF"
     );
     println!("{}", "-".repeat(88));
 
@@ -237,7 +237,7 @@ fn scan_dir(dir: &Path) -> i32 {
     }
 
     let elapsed = started.elapsed();
-    counts.sort_by(|a, b| b.1.cmp(&a.1));
+    counts.sort_by_key(|a| std::cmp::Reverse(a.1));
 
     println!("\n{}", "-".repeat(88));
     println!("{} files in {:.2?}", files.len(), elapsed);
