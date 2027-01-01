@@ -15,6 +15,11 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 [dependencies]
 doc-model = { workspace = true }
 doc-io    = { workspace = true }
+doc-pdf   = { workspace = true }
+doc-text  = { workspace = true }
+doc-scan  = { workspace = true }
+doc-word  = { workspace = true }
+doc-sheet = { workspace = true }
 thiserror = { workspace = true }
 
 [lints.clippy]

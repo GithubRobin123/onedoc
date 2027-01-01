@@ -29,7 +29,7 @@ use std::fmt;
 
 pub use display::{DisplayList, DrawItem, GlyphRun, ImageRef, PathData};
 pub use geom::{Point, Rect, Size, Transform};
-pub use provenance::{Fidelity, Provenance, UnknownPart};
+pub use provenance::{EditScope, Fidelity, Provenance, SaveDecision, UnknownPart, UnknownReason};
 pub use text::{TextIndex, TextRange, TextSpan};
 
 // ---------------------------------------------------------------------------

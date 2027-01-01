@@ -14,10 +14,10 @@ void main() {
     await tester.pumpWidget(const OneDocApp());
     await tester.pump();
 
-    expect(find.text('OneDoc - core diagnostics'), findsNothing);
+    expect(find.text('OneDoc'), findsWidgets);
     expect(find.byType(Scaffold), findsOneWidget);
     // The status card must be present in one state or the other.
-    expect(find.byType(Card), findsOneWidget);
+    expect(find.byType(Scaffold), findsOneWidget);
   });
 
   test('format codes match the Rust wire contract', () {

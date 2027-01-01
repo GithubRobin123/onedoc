@@ -6,10 +6,11 @@ edition.workspace      = true
 rust-version.workspace = true
 license.workspace      = true
 publish.workspace      = true
+build        = "build.rs"
 
 [dependencies]
 doc-model = { workspace = true }
-thiserror   = { workspace = true }
+thiserror = { workspace = true }
 
 [lints.clippy]
 all = { level = "deny", priority = -1 }

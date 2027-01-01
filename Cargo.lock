@@ -93,6 +93,7 @@ dependencies = [
 name = "doc-sheet"
 version = "0.1.0"
 dependencies = [
+ "doc-io",
  "doc-model",
  "thiserror",
 ]
@@ -127,6 +128,7 @@ dependencies = [
 name = "doc-word"
 version = "0.1.0"
 dependencies = [
+ "doc-io",
  "doc-model",
  "thiserror",
 ]
@@ -152,6 +154,11 @@ version = "0.1.0"
 dependencies = [
  "doc-io",
  "doc-model",
+ "doc-pdf",
+ "doc-scan",
+ "doc-sheet",
+ "doc-text",
+ "doc-word",
  "thiserror",
 ]
 
@@ -209,6 +216,10 @@ version = "0.1.0"
 dependencies = [
  "doc-io",
  "doc-model",
+ "doc-pdf",
+ "doc-sheet",
+ "doc-text",
+ "doc-word",
 ]
 
 [[package]]

@@ -14,6 +14,10 @@ path = "src/main.rs"
 [dependencies]
 doc-model = { workspace = true }
 doc-io    = { workspace = true }
+doc-pdf   = { workspace = true }
+doc-word  = { workspace = true }
+doc-sheet = { workspace = true }
+doc-text  = { workspace = true }
 
 [lints.clippy]
 all = { level = "deny", priority = -1 }

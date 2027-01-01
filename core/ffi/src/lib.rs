@@ -26,10 +26,17 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 
 use doc_io::{sniff_with_hint, Confidence, FileFormat};
 
+pub mod docs;
+pub mod ops;
+pub mod pdf;
+pub mod sheet_ops;
+pub mod text;
+pub mod word;
+
 /// ABI version. Bump the major on any breaking change to a signature here;
 /// the Dart side refuses to load a core whose major differs.
 pub const ABI_VERSION_MAJOR: u32 = 1;
-pub const ABI_VERSION_MINOR: u32 = 0;
+pub const ABI_VERSION_MINOR: u32 = 1;
 
 /// Result codes. **These integers are contractual** — pinned in Dart.
 #[repr(i32)]
@@ -162,10 +169,24 @@ fn kind_code(k: doc_model::DocKind) -> i32 {
 /// Run `f`, converting any panic into `Status::InternalError`.
 ///
 /// Rule 1 of this crate. Never remove this wrapper from an entry point.
-fn guard<F: FnOnce() -> Status>(f: F) -> Status {
+pub(crate) fn guard<F: FnOnce() -> Status>(f: F) -> Status {
     match catch_unwind(AssertUnwindSafe(f)) {
         Ok(status) => status,
         Err(_) => Status::InternalError,
+    }
+}
+
+/// Same contract as [`guard`], but for entry points whose result space is
+/// richer than [`Status`] — the PDF surface adds its own negative codes.
+///
+/// Returning the code directly keeps the ABI honest. The alternative (a
+/// sentinel status plus a side channel to fetch the "real" code) is a trap:
+/// it is easy to forget the second call, and it breaks the moment two threads
+/// are in flight.
+pub(crate) fn guard_code<F: FnOnce() -> i32>(f: F) -> i32 {
+    match catch_unwind(AssertUnwindSafe(f)) {
+        Ok(code) => code,
+        Err(_) => Status::InternalError as i32,
     }
 }
 

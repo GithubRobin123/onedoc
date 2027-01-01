@@ -133,3 +133,9 @@ add_dependencies(${BINARY_NAME} onedoc_core)
 
 install(FILES "${ONEDOC_CORE_DLL}" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
   COMPONENT Runtime)
+
+# PDFium is loaded by onedoc_core.dll, so the OS must find it beside the
+# executable. BSD-3 licensed (Appendix B: permitted); see third_party/pdfium.
+set(PDFIUM_DLL "${ONEDOC_REPO_ROOT}/third_party/pdfium/win-x64/bin/pdfium.dll")
+install(FILES "${PDFIUM_DLL}" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
+  COMPONENT Runtime)

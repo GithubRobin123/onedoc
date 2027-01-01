@@ -28,6 +28,37 @@ fn main() {
             0
         }
         Some("selftest") => selftest(),
+        Some("docx") => match args.get(1) {
+            Some(p) => read_docx(Path::new(p)),
+            None => {
+                eprintln!("error: `docx` needs a path");
+                2
+            }
+        },
+        Some("sample-xlsx") => match args.get(1) {
+            Some(p) => write_sample_xlsx(Path::new(p)),
+            None => {
+                eprintln!("error: `sample-xlsx` needs a path");
+                2
+            }
+        },
+        Some("xlsx") => match args.get(1) {
+            Some(p) => read_xlsx(Path::new(p)),
+            None => {
+                eprintln!("error: `xlsx` needs a path");
+                2
+            }
+        },
+        Some("render") => match (args.get(1), args.get(2)) {
+            (Some(path), page) => render_pdf(
+                Path::new(path),
+                page.and_then(|p| p.parse::<usize>().ok()).unwrap_or(1),
+            ),
+            _ => {
+                eprintln!("error: `render` needs a PDF path");
+                2
+            }
+        },
         Some("scan") => match args.get(1) {
             Some(dir) => scan_dir(Path::new(dir)),
             None => {
@@ -49,6 +80,10 @@ onedoc — document core test harness
 USAGE:
   onedoc <file>          Identify one file
   onedoc scan <dir>      Identify every file under a directory
+  onedoc render <pdf> [n] Open a PDF and render page n (default 1), with timings
+  onedoc docx <file>      Read a DOCX: reading view + round-trip status
+  onedoc xlsx <file>      Read an XLSX: sheets, cells, formulas
+  onedoc sample-xlsx <file>  Write a small workbook to try the editor on
   onedoc selftest        Run built-in signature checks
 
 Detection is by CONTENT (magic bytes), not by extension. The filename is used
@@ -384,5 +419,326 @@ fn elide(s: &str, max: usize) -> String {
     } else {
         let keep: String = s.chars().take(max.saturating_sub(3)).collect();
         format!("{keep}...")
+    }
+}
+
+/// Open a PDF and render one page, reporting timings against the §15.1 budget.
+///
+/// This is the measurement harness for CI gate 7. `page` is 1-based, matching
+/// what a person reading the document would say.
+fn render_pdf(path: &Path, page: usize) -> i32 {
+    use doc_model::NeverCancel;
+    use doc_pdf::PdfDocument;
+
+    if !path.exists() {
+        eprintln!("error: no such file: {}", path.display());
+        return 1;
+    }
+    let size = std::fs::metadata(path).map(|m| m.len()).unwrap_or(0);
+
+    let t_open = Instant::now();
+    let doc = match PdfDocument::open(path, None) {
+        Ok(d) => d,
+        Err(e) => {
+            eprintln!("error: {e}");
+            return 1;
+        }
+    };
+    let open_ms = t_open.elapsed();
+
+    println!("{}", path.display());
+    println!("  size         {}", human(size));
+    println!("  pages        {}", doc.page_count());
+    println!("  open         {:.2?}", open_ms);
+
+    if page == 0 || page > doc.page_count() {
+        eprintln!(
+            "error: page {page} is out of range (1..={})",
+            doc.page_count()
+        );
+        return 1;
+    }
+    let index = page - 1;
+
+    let t_size = Instant::now();
+    match doc.page_size(index) {
+        Ok(s) => println!(
+            "  page {page:<7} {:.1} x {:.1} pt  ({:.1} x {:.1} mm)   in {:.2?}",
+            s.w,
+            s.h,
+            s.w * 25.4 / 72.0,
+            s.h * 25.4 / 72.0,
+            t_size.elapsed()
+        ),
+        Err(e) => {
+            eprintln!("error: {e}");
+            return 1;
+        }
+    }
+
+    let t_render = Instant::now();
+    match doc.render_page(index, 1240, &NeverCancel) {
+        Ok(img) => {
+            let render = t_render.elapsed();
+            let non_white = img.pixels.chunks_exact(4).filter(|p| p[0] < 250).count();
+            println!(
+                "  render       {}x{} RGBA ({}) in {:.2?}",
+                img.width,
+                img.height,
+                human(img.pixels.len() as u64),
+                render
+            );
+            println!(
+                "  content      {} non-white pixels ({:.1}% ink)",
+                non_white,
+                100.0 * non_white as f64 / (img.width as f64 * img.height as f64)
+            );
+            // §15.1: 200 MB PDF, first page painted, under 1 s.
+            let total = open_ms + render;
+            let budget = std::time::Duration::from_secs(1);
+            println!(
+                "  BUDGET       open+render {:.2?} vs 1.00s target -> {}",
+                total,
+                if total < budget { "PASS" } else { "FAIL" }
+            );
+        }
+        Err(e) => {
+            eprintln!("error rendering: {e}");
+            return 1;
+        }
+    }
+
+    match doc.page_text(index) {
+        Ok(t) => {
+            let trimmed = t.trim();
+            if trimmed.is_empty() {
+                println!("  text         none (scanned page, or no text layer)");
+            } else {
+                let preview: String = trimmed.chars().take(70).collect();
+                println!("  text         {} chars — {:?}...", trimmed.len(), preview);
+            }
+        }
+        Err(e) => println!("  text         extraction failed: {e}"),
+    }
+    0
+}
+
+/// Read a DOCX and show its reading view plus round-trip safety status.
+fn read_docx(path: &Path) -> i32 {
+    use doc_io::Limits;
+    use doc_word::{BlockKind, WordDocument};
+
+    let bytes = match std::fs::read(path) {
+        Ok(b) => b,
+        Err(e) => {
+            eprintln!("error: cannot read {}: {e}", path.display());
+            return 1;
+        }
+    };
+
+    let started = Instant::now();
+    let doc = match WordDocument::open(&bytes, Limits::default()) {
+        Ok(d) => d,
+        Err(e) => {
+            eprintln!("error: {e}");
+            return 1;
+        }
+    };
+    let open_ms = started.elapsed();
+
+    println!("{}", path.display());
+    println!("  size          {}", human(bytes.len() as u64));
+    println!("  blocks        {}", doc.blocks().len());
+    println!("  open          {:.2?}", open_ms);
+    println!("  fidelity      {:?}", doc.fidelity());
+    println!("  save decision {:?}", doc.save_decision());
+    println!(
+        "  unmodelled    {} part(s) copied verbatim on save",
+        doc.provenance().unknown.len()
+    );
+
+    let headings = doc
+        .blocks()
+        .iter()
+        .filter(|b| matches!(b.kind, BlockKind::Heading(_)))
+        .count();
+    let lists = doc
+        .blocks()
+        .iter()
+        .filter(|b| b.kind == BlockKind::ListItem)
+        .count();
+    println!("  structure     {headings} heading(s), {lists} list item(s)");
+
+    let chars: usize = doc.blocks().iter().map(|b| b.text.chars().count()).sum();
+    println!("  text          {chars} characters");
+    println!();
+    println!("  --- first 15 blocks ---");
+    for b in doc.blocks().iter().take(15) {
+        let tag = match b.kind {
+            BlockKind::Heading(n) => format!("H{n}"),
+            BlockKind::ListItem => "li".to_string(),
+            BlockKind::TableCell => "td".to_string(),
+            BlockKind::Paragraph => "p".to_string(),
+            BlockKind::Image => "img".to_string(),
+        };
+        let preview: String = b.text.chars().take(86).collect();
+        println!("  {tag:>3}  {preview}");
+    }
+    0
+}
+
+/// Read an XLSX and show its sheets and a corner of the grid.
+fn read_xlsx(path: &Path) -> i32 {
+    use doc_io::Limits;
+    use doc_sheet::{format_ref, SheetDocument};
+
+    let bytes = match std::fs::read(path) {
+        Ok(b) => b,
+        Err(e) => {
+            eprintln!("error: cannot read {}: {e}", path.display());
+            return 1;
+        }
+    };
+
+    let started = Instant::now();
+    let doc = match SheetDocument::open(&bytes, Limits::default()) {
+        Ok(d) => d,
+        Err(e) => {
+            eprintln!("error: {e}");
+            return 1;
+        }
+    };
+    let open_ms = started.elapsed();
+
+    let total_cells: usize = doc.sheets().iter().map(|s| s.cells.len()).sum();
+    println!("{}", path.display());
+    println!("  size          {}", human(bytes.len() as u64));
+    println!("  sheets        {}", doc.sheets().len());
+    println!("  cells         {total_cells} populated");
+    println!("  open          {:.2?}", open_ms);
+    println!("  fidelity      {:?}", doc.fidelity());
+    println!("  save decision {:?}", doc.save_decision());
+
+    for (i, sheet) in doc.sheets().iter().enumerate() {
+        println!();
+        match sheet.used_range() {
+            None => println!("  [{i}] {:<20} (empty)", sheet.name),
+            Some(r) => {
+                let formulas = sheet.cells.values().filter(|c| c.formula.is_some()).count();
+                println!(
+                    "  [{i}] {:<20} {} cells, {}:{}{}",
+                    sheet.name,
+                    sheet.cells.len(),
+                    format_ref(r.start.row, r.start.col),
+                    format_ref(r.end.row, r.end.col),
+                    if formulas > 0 {
+                        format!(", {formulas} formula(s)")
+                    } else {
+                        String::new()
+                    }
+                );
+
+                // Print a corner of the grid: up to 8 rows by 6 columns.
+                let rows = (r.start.row..=r.end.row).take(8);
+                let cols: Vec<u32> = (r.start.col..=r.end.col).take(6).collect();
+                print!("       {:>5}", "");
+                for &c in &cols {
+                    print!(" {:>14}", format_ref(0, c).trim_end_matches('1'));
+                }
+                println!();
+                for row in rows {
+                    print!("       {:>5}", row + 1);
+                    for &c in &cols {
+                        let v = sheet.display(row, c);
+                        let cell: String = v.chars().take(14).collect();
+                        print!(" {cell:>14}");
+                    }
+                    println!();
+                }
+            }
+        }
+    }
+    0
+}
+
+/// Write a small workbook with something in it worth filtering and sorting.
+///
+/// Exists so the editor can be tried against real data without hunting for a
+/// spreadsheet first: a header row, a text column, a numeric column, and a
+/// formula, which between them exercise the whole grid.
+fn write_sample_xlsx(path: &Path) -> i32 {
+    use doc_io::Limits;
+    use doc_sheet::{empty_workbook, SheetDocument};
+
+    let mut doc = match SheetDocument::open(&empty_workbook("Sales"), Limits::default()) {
+        Ok(d) => d,
+        Err(e) => {
+            eprintln!("error: could not build an empty workbook: {e}");
+            return 1;
+        }
+    };
+
+    let rows: &[(&str, &str, &str, &str)] = &[
+        ("Region", "Rep", "Units", "Price"),
+        ("North", "Ann", "12", "9.5"),
+        ("South", "Bob", "7", "11.0"),
+        ("North", "Cara", "19", "8.25"),
+        ("East", "Ann", "4", "15.0"),
+        ("South", "Dev", "23", "7.75"),
+        ("East", "Bob", "16", "12.5"),
+        ("North", "Dev", "9", "10.0"),
+    ];
+
+    for (r, (region, rep, units, price)) in rows.iter().enumerate() {
+        let r = r as u32;
+        for (c, v) in [region, rep, units, price].iter().enumerate() {
+            if let Err(e) = doc.set_cell_input(0, r, c as u32, v) {
+                eprintln!(
+                    "error: could not write {}: {e}",
+                    doc_sheet::format_ref(r, c as u32)
+                );
+                return 1;
+            }
+        }
+        // A total column, so recalculation has something to do on every edit.
+        if r > 0 {
+            let formula = format!("=C{}*D{}", r + 1, r + 1);
+            if let Err(e) = doc.set_cell_input(0, r, 4, &formula) {
+                eprintln!("error: could not write the total for row {}: {e}", r + 1);
+                return 1;
+            }
+        }
+    }
+    if let Err(e) = doc.set_cell_input(0, 0, 4, "Total") {
+        eprintln!("error: could not write the header: {e}");
+        return 1;
+    }
+    if let Err(e) = doc.set_cell_input(0, 9, 4, "=SUM(E2:E8)") {
+        eprintln!("error: could not write the grand total: {e}");
+        return 1;
+    }
+
+    let bytes = match doc.to_bytes(Limits::default()) {
+        Ok(b) => b,
+        Err(e) => {
+            eprintln!("error: could not serialise the workbook: {e}");
+            return 1;
+        }
+    };
+    match std::fs::write(path, &bytes) {
+        Ok(()) => {
+            println!("wrote {} ({} bytes)", path.display(), bytes.len());
+            println!();
+            println!("Try in the app:");
+            println!("  - select C2 and C3, then drag the small square at the");
+            println!("    bottom-right corner down to continue the series");
+            println!("  - turn on filters and pick a region from column A");
+            println!("  - sort by Units with the A-Z button");
+            0
+        }
+        Err(e) => {
+            eprintln!("error: could not write {}: {e}", path.display());
+            1
+        }
     }
 }
